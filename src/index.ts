@@ -155,7 +155,7 @@ export default async function javascriptBarcodeReader({
         barcode === BARCODE_DECODERS['ean-8'] ||
         barcode === BARCODE_DECODERS['upc-a'] ||
         barcode === BARCODE_DECODERS['upc-e']) &&
-      !isValidChecksum(result, barcodeType!)
+      !isValidChecksum(result, barcode)
     ) {
       continue
     }

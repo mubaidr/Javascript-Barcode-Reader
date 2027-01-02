@@ -3,6 +3,24 @@ import * as Jimp from 'jimp'
 import javascriptBarcodeReader from '../src/index'
 import * as path from 'path'
 
+// Bar and space widths of the UPC-E symbol 04252614 (UPC-A 042100005264).
+const UPC_E_04252614 = [
+  1, 1, 1, 2, 3, 1, 1, 2, 1, 2, 2, 1, 3, 2, 1, 2, 2, 1, 2, 1, 1, 1, 4, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1,
+]
+
+function imageFromWidths(widths: number[]) {
+  const quietZone = new Array(20).fill(255)
+  const row = [
+    ...quietZone,
+    ...widths.flatMap((width, i) => new Array(width * 2).fill(i % 2 === 0 ? 0 : 255)),
+    ...quietZone,
+  ]
+  const height = 20
+  const pixels = row.flatMap((value) => [value, value, value, 255])
+  const data = Uint8ClampedArray.from(new Array(height).fill(pixels).flat())
+  return { data, width: row.length, height }
+}
+
 describe('checksum validation', () => {
   test('valid EAN-13 check digit', () => {
     expect(isValidChecksum('5901234123457', 'ean-13')).toBe(true)
@@ -72,5 +90,26 @@ describe('checksum validation', () => {
     })
     expect(withChecksum).toBe(without)
     expect(withChecksum).toBe('5901234123457')
+  })
+
+  test('validateChecksum: true accepts a valid UPC-E check digit', async () => {
+    const result = await javascriptBarcodeReader({
+      image: imageFromWidths(UPC_E_04252614),
+      barcode: 'upc-e',
+      options: { validateChecksum: true },
+    })
+    expect(result).toBe('04252614')
+  })
+
+  test('validateChecksum: true rejects an invalid UPC-E check digit', async () => {
+    const widths = UPC_E_04252614.slice()
+    // Replace the last payload digit 1 with 3, which needs check digit 5 instead of 4.
+    widths.splice(23, 4, 1, 4, 1, 1)
+    const result = await javascriptBarcodeReader({
+      image: imageFromWidths(widths),
+      barcode: 'upc-e',
+      options: { validateChecksum: true },
+    })
+    expect(result).toBe('')
   })
 })
